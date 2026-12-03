@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dot Portrait Studio</title>
+  <style>
+    :root {
+      --ink: #142b42; --muted: #566a7b; --blue: #1858bb; --blue-dark: #12458f;
+      --teal: #087c76; --line: #dde6ed; --soft: #f5f8fb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--soft);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 24px; background: #fff; border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 700; color: var(--ink); }
+    header a { color: var(--blue); text-decoration: none; font-size: 14px; font-weight: 600; }
+    header a:hover { text-decoration: underline; }
+    .hero { text-align: center; padding: 40px 16px 24px; background: #fff; border-bottom: 1px solid var(--line); }
+    .hero h1 { margin: 0 0 8px; font-size: clamp(28px, 5vw, 42px); color: var(--ink); }
+    .hero h1 span { color: var(--blue); }
+    .hero p { margin: 0 auto; max-width: 620px; color: var(--muted); }
+    main { max-width: 1000px; margin: 0 auto; padding: 0 16px 40px; }
+    .panel {
+      background: #fff; border: 1px solid var(--line); border-radius: 14px;
+      padding: 20px; margin-top: 24px; box-shadow: 0 2px 10px rgba(20, 43, 66, 0.05);
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
+    .control { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); gap: 6px; }
+    .control b { color: var(--blue); }
+    select, input[type=range] { min-width: 150px; }
+    select {
+      background: #fff; color: var(--ink);
+      border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+    }
+    input[type=range] { accent-color: var(--blue); }
+    .btn {
+      display: inline-block; background: var(--blue); color: #fff; border: 1px solid var(--blue);
+      border-radius: 8px; padding: 9px 18px; font-size: 14px; cursor: pointer; text-align: center;
+    }
+    .btn:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+    .btn.secondary { background: #fff; color: var(--blue); border-color: #b6c9e4; }
+    .btn.secondary:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn:disabled:hover { background: #fff; color: var(--blue); border-color: #b6c9e4; }
+    #file { display: none; }
+    .stage {
+      margin-top: 20px; min-height: 260px; background: #4b5563; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px dashed #9ca3af; overflow: hidden;
+    }
+    .stage.drag { border-color: var(--teal); }
+    #hint { color: #f3f4f6; padding: 24px; text-align: center; }
+    canvas { display: none; max-width: 100%; }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .step { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+    .step h3 { margin: 0 0 6px; color: var(--teal); font-size: 16px; }
+    .step p { margin: 0; color: var(--muted); font-size: 14px; }
+    h2 { margin: 0 0 12px; color: var(--ink); font-size: 20px; }
+    footer { text-align: center; padding: 24px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); background: #fff; }
+    footer b { color: var(--blue); }
+    .overlay {
+      display: none; position: fixed; inset: 0; background: rgba(20, 43, 66, 0.55);
+      align-items: center; justify-content: center; z-index: 10; padding: 16px;
+    }
+    .overlay.show { display: flex; }
+    .modal {
+      background: #fff; border-radius: 14px; padding: 28px; max-width: 380px; width: 100%;
+      text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+    }
+    .modal .tick {
+      width: 52px; height: 52px; border-radius: 50%; background: #e7f5f2; color: var(--teal);
+      font-size: 28px; line-height: 52px; margin: 0 auto 12px;
+    }
+    .modal h3 { margin: 0 0 6px; color: var(--ink); }
+    .modal p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <section class="hero">
+    <h1>Dot Portrait <span>Studio</span></h1>
+    <p>Turn any photo into an animated artwork made of white dots on gray.
+       Everything runs in your browser, so your photo is never uploaded.</p>
+  </section>
+
+  <main>
+    <section class="panel">
+      <div class="controls">
+        <div class="control">
+          Photo
+          <label class="btn" for="file">Choose photo</label>
+          <input type="file" id="file" accept="image/*">
+        </div>
+        <div class="control">
+          Style
+          <select id="mode">
+            <option value="full">Full photo</option>
+            <option value="face">Face close-up</option>
+          </select>
+        </div>
+        <div class="control">
+          <span>Dot size: <b id="dotVal">0.38</b></span>
+          <input type="range" id="dotSize" min="0.2" max="0.5" step="0.02" value="0.38">
+        </div>
+        <div class="control">
+          <span>Detail: <b id="detVal">240</b></span>
+          <input type="range" id="detail" min="80" max="260" step="10" value="240">
+        </div>
+        <button class="btn secondary" id="replay" disabled>Replay</button>
+        <button class="btn secondary" id="download" disabled>Download PNG</button>
+        <button class="btn secondary" id="getCode" disabled>Download image code</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <div id="hint">Choose a photo or drop one here to begin.</div>
+        <canvas id="c"></canvas>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>How it works</h2>
+      <div class="steps">
+        <div class="step">
+          <h3>1. Shrink</h3>
+          <p>The photo is reduced to a small grid where each pixel becomes one possible dot.</p>
+        </div>
+        <div class="step">
+          <h3>2. Boost contrast</h3>
+          <p>Local contrast and histogram equalization make faces and edges stand out.</p>
+        </div>
+        <div class="step">
+          <h3>3. Dither</h3>
+          <p>The Floyd-Steinberg algorithm decides which grid points get a white dot.</p>
+        </div>
+        <div class="step">
+          <h3>4. Animate</h3>
+          <p>Each dot flies from a random place to its position on the canvas.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="tick">&#10003;</div>
+      <h3 id="modalTitle">Downloaded</h3>
+      <p id="modalText"></p>
+      <button class="btn" id="modalOk">OK</button>
+    </div>
+  </div>
+
+  <footer>
+    Built with HTML, CSS and JavaScript by
+    <b>Sakeeb Hussain</b>
+  </footer>
+
+<script>
+const MODES = {
+  full: { sharp: 2.2, float: false, crop: { x: 0, y: 0, w: 1, h: 1 } },
+  face: { sharp: 0, float: true, crop: { x: 0.275, y: 0.56, w: 0.285, h: 0.25 } }
+};
+
+function showPopup(title, text) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalText").textContent = text;
+  document.getElementById("overlay").classList.add("show");
+}
+document.getElementById("modalOk").onclick = () => document.getElementById("overlay").classList.remove("show");
+document.getElementById("overlay").onclick = (e) => {
+  if (e.target.id === "overlay") e.target.classList.remove("show");
+};
+
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
+const hint = document.getElementById("hint");
+const stage = document.getElementById("stage");
+const modeSel = document.getElementById("mode");
+const dotSize = document.getElementById("dotSize");
+const detail = document.getElementById("detail");
+let anim = null;
+let currentImg = null;
+let lastExport = null;
+
+function shrink(src, tw, th) {
+  let cur = src, cw = src.width, ch = src.height;
+  while (cw / 2 > tw) {
+    const n = document.createElement("canvas");
+    cw = Math.round(cw / 2); ch = Math.round(ch / 2);
+    n.width = cw; n.height = ch;
+    const nc = n.getContext("2d");
+    nc.imageSmoothingQuality = "high";
+    nc.drawImage(cur, 0, 0, cw, ch);
+    cur = n;
+  }
+  const out = document.createElement("canvas");
+  out.width = tw; out.height = th;
+  const oc = out.getContext("2d");
+  oc.imageSmoothingQuality = "high";
+  oc.drawImage(cur, 0, 0, tw, th);
+  return oc.getImageData(0, 0, tw, th).data;
+}
+
+function blur(src, w, h, r) {
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    let sum = 0, n = 0;
+    for (let x = -r; x <= r; x++) {
+      if (x >= 0 && x < w) { sum += src[y * w + x]; n++; }
+    }
+    for (let x = 0; x < w; x++) {
+      tmp[y * w + x] = sum / n;
+      const a = x - r, b = x + r + 1;
+      if (a >= 0) { sum -= src[y * w + a]; n--; }
+      if (b < w) { sum += src[y * w + b]; n++; }
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let sum = 0, n = 0;
+    for (let y = -r; y <= r; y++) {
+      if (y >= 0 && y < h) { sum += tmp[y * w + x]; n++; }
+    }
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = sum / n;
+      const a = y - r, b = y + r + 1;
+      if (a >= 0) { sum -= tmp[a * w + x]; n--; }
+      if (b < h) { sum += tmp[b * w + x]; n++; }
+    }
+  }
+  return out;
+}
+
+function render() {
+  if (!currentImg) return;
+  if (anim) cancelAnimationFrame(anim);
+  const img = currentImg;
+  const m = MODES[modeSel.value];
+  const DOT = parseFloat(dotSize.value);
+
+  const sx = img.width * m.crop.x, sy = img.height * m.crop.y;
+  const sw = img.width * m.crop.w, sh = img.height * m.crop.h;
+  const part = document.createElement("canvas");
+  part.width = Math.round(sw); part.height = Math.round(sh);
+  part.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, part.width, part.height);
+
+  hint.style.display = "none";
+  ["getCode", "download", "replay"].forEach(id => { document.getElementById(id).disabled = false; });
+  c.style.display = "block";
+
+  const maxH = window.innerHeight * 0.8;
+  const maxW = Math.min(stage.clientWidth || window.innerWidth, 1000);
+  const W = Math.round(Math.min(maxW, maxH * sw / sh));
+  const H = Math.round(W * sh / sw);
+  c.width = W; c.height = H;
+
+  const COLS = Math.min(parseInt(detail.value), Math.floor(W / 3));
+  const cell = W / COLS;
+  const rows = Math.floor(H / cell);
+
+  const d = shrink(part, COLS, rows);
+  const v = new Float32Array(COLS * rows);
+  for (let i = 0; i < v.length; i++) {
+    v[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+  }
+
+  const bl = blur(v, COLS, rows, 10);
+  const g = [];
+  for (let i = 0; i < v.length; i++) {
+    g.push(Math.max(0, Math.min(255, Math.round(v[i] + m.sharp * (v[i] - bl[i])))));
+  }
+
+  const hist = new Array(256).fill(0);
+  g.forEach(x => hist[x]++);
+  const cdf = []; let sum = 0;
+  for (let i = 0; i < 256; i++) { sum += hist[i]; cdf.push(sum); }
+  const cmin = cdf.find(x => x > 0);
+  for (let i = 0; i < g.length; i++) {
+    g[i] = 255 * (cdf[g[i]] - cmin) / (g.length - cmin);
+  }
+
+  const dots = [];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = y * COLS + x;
+      const old = g[i];
+      const nw = old > 127 ? 255 : 0;
+      const err = old - nw;
+      if (x + 1 < COLS) g[i + 1] += err * 7 / 16;
+      if (y + 1 < rows) {
+        if (x > 0) g[i + COLS - 1] += err * 3 / 16;
+        g[i + COLS] += err * 5 / 16;
+        if (x + 1 < COLS) g[i + COLS + 1] += err * 1 / 16;
+      }
+      if (nw === 255) {
+        dots.push({
+          tx: (x + 0.5) * cell, ty: (y + 0.5) * cell,
+          sx: Math.random() * W, sy: Math.random() * H,
+          delay: Math.random() * 1200, ph: Math.random() * 6.28
+        });
+      }
+    }
+  }
+
+  lastExport = {
+    W: W, H: H, r: Math.round(cell * DOT * 100) / 100, float: m.float,
+    cell: Math.round(cell * 100) / 100,
+    pts: dots.map(p => [Math.round(p.tx), Math.round(p.ty)])
+  };
+
+  const r = cell * DOT;
+  const start = performance.now();
+
+  function frame(now) {
+    const time = now - start;
+    ctx.fillStyle = "#4b5563";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "white";
+    ctx.beginPath();
+    let done = true;
+    for (const p of dots) {
+      let k = (time - p.delay) / 1800;
+      k = Math.max(0, Math.min(1, k));
+      if (k < 1) done = false;
+      const ease = 1 - Math.pow(1 - k, 3);
+      let x = p.sx + (p.tx - p.sx) * ease;
+      let y = p.sy + (p.ty - p.sy) * ease;
+      if (m.float && k === 1) {
+        x += Math.sin(time / 600 + p.ph) * cell * 0.12;
+        y += Math.cos(time / 700 + p.ph) * cell * 0.12;
+      }
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    if (!done || m.float) anim = requestAnimationFrame(frame);
+  }
+  anim = requestAnimationFrame(frame);
+}
+
+function loadFile(file) {
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => { currentImg = img; render(); };
+  img.src = URL.createObjectURL(file);
+}
+
+document.getElementById("file").onchange = (e) => loadFile(e.target.files[0]);
+modeSel.onchange = render;
+dotSize.oninput = () => { document.getElementById("dotVal").textContent = dotSize.value; };
+detail.oninput = () => { document.getElementById("detVal").textContent = detail.value; };
+dotSize.onchange = render;
+detail.onchange = render;
+document.getElementById("replay").onclick = render;
+document.getElementById("download").onclick = () => {
+  if (!currentImg) return;
+  const a = document.createElement("a");
+  a.download = "dot-portrait.png";
+  a.href = c.toDataURL("image/png");
+  a.click();
+  showPopup("Image downloaded", "Your dot portrait was saved as dot-portrait.png in your Downloads folder.");
+};
+
+document.getElementById("getCode").onclick = () => {
+  if (!lastExport) { alert("Choose a photo first."); return; }
+  const e = lastExport;
+  const page = "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n" +
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
+    "<title>Dot Art</title>\n</head>\n" +
+    "<body style=\"background:#4b5563;margin:0;text-align:center\">\n" +
+    "<canvas id=\"c\" width=\"" + e.W + "\" height=\"" + e.H + "\" " +
+    "style=\"max-width:100vw;max-height:100vh\"></canvas>\n<scr" + "ipt>\n" +
+    "const W = " + e.W + ", H = " + e.H + ", R = " + e.r + ", CELL = " + e.cell + ", FLOAT = " + e.float + ";\n" +
+    "const pts = " + JSON.stringify(e.pts) + ";\n" +
+    "const ctx = document.getElementById('c').getContext('2d');\n" +
+    "const dots = pts.map(p => ({ tx: p[0], ty: p[1], sx: Math.random() * W, sy: Math.random() * H, delay: Math.random() * 1200, ph: Math.random() * 6.28 }));\n" +
+    "const start = performance.now();\n" +
+    "function frame(now) {\n" +
+    "  const time = now - start;\n" +
+    "  ctx.fillStyle = '#4b5563'; ctx.fillRect(0, 0, W, H);\n" +
+    "  ctx.fillStyle = 'white'; ctx.beginPath();\n" +
+    "  let done = true;\n" +
+    "  for (const p of dots) {\n" +
+    "    let k = Math.max(0, Math.min(1, (time - p.delay) / 1800));\n" +
+    "    if (k < 1) done = false;\n" +
+    "    const ease = 1 - Math.pow(1 - k, 3);\n" +
+    "    let x = p.sx + (p.tx - p.sx) * ease, y = p.sy + (p.ty - p.sy) * ease;\n" +
+    "    if (FLOAT && k === 1) { x += Math.sin(time / 600 + p.ph) * CELL * 0.12; y += Math.cos(time / 700 + p.ph) * CELL * 0.12; }\n" +
+    "    ctx.moveTo(x + R, y); ctx.arc(x, y, R, 0, Math.PI * 2);\n" +
+    "  }\n" +
+    "  ctx.fill();\n" +
+    "  if (!done || FLOAT) requestAnimationFrame(frame);\n" +
+    "}\n" +
+    "requestAnimationFrame(frame);\n" +
+    "</scr" + "ipt>\n</bo" + "dy>\n</ht" + "ml>";
+  const a = document.createElement("a");
+  a.download = "dot-art.txt";
+  a.href = URL.createObjectURL(new Blob([page], { type: "text/plain" }));
+  a.click();
+  showPopup("Code downloaded", "dot-art.txt was saved in your Downloads folder. It has the HTML code for this image. Rename it to .html and open it in a browser to replay the image.");
+};
+
+stage.ondragover = (e) => { e.preventDefault(); stage.classList.add("drag"); };
+stage.ondragleave = () => stage.classList.remove("drag");
+stage.ondrop = (e) => {
+  e.preventDefault();
+  stage.classList.remove("drag");
+  loadFile(e.dataTransfer.files[0]);
+};
+</script>
+</body>
+</html>
